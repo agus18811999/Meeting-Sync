@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Meeting Sync | Executive Agenda</title>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+
+    <script>
+        tailwind.config = { theme: { extend: { fontFamily: { sans: ['"Plus Jakarta Sans"', 'sans-serif'] } } } }
+    </script>
+
+    <style>
+        /* ANIMASI BACKGROUND MEWAH SOFT GRADIENT */
+        body {
+            background: linear-gradient(120deg, #e0c3fc 0%, #8ec5fc 100%, #ffecd2 100%, #fcb69f 100%);
+            background-size: 300% 300%;
+            animation: auraBG 15s ease infinite alternate;
+            color: #1e293b;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+        @keyframes auraBG { 0% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } 100% { background-position: 0% 50%; } }
+
+        /* GLASSMORPHISM MEWAH */
+        .glass { background: rgba(255, 255, 255, 0.4); backdrop-filter: blur(25px); border: 1px solid rgba(255, 255, 255, 0.6); box-shadow: 0 10px 40px rgba(31, 38, 135, 0.08); }
+        .glass-card { background: rgba(255, 255, 255, 0.65); backdrop-filter: blur(10px); border: 1px solid rgba(255, 255, 255, 0.9); transition: all 0.3s ease; cursor: pointer; }
+        .glass-card:hover { transform: translateY(-5px); box-shadow: 0 15px 35px rgba(100,100,200,0.15); border-color: #fff; }
+        
+        .glass-input { background: rgba(255, 255, 255, 0.5); border: 1px solid rgba(255, 255, 255, 0.8); transition: all 0.3s; }
+        .glass-input:focus { background: rgba(255, 255, 255, 0.95); outline: none; border-color: #8b5cf6; box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.2); }
+
+        /* TAB SEGMENTED CONTROL iOS STYLE */
+        .tab-btn { transition: all 0.3s ease; }
+        .tab-active { background: linear-gradient(135deg, #8b5cf6 0%, #3b82f6 100%) !important; color: white !important; box-shadow: 0 8px 20px -4px rgba(139, 92, 246, 0.4) !important; border: transparent !important; transform: translateY(-2px); }
+
+        /* SCROLLBAR & SWEETALERT FIX */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-thumb { background: rgba(139, 92, 246, 0.4); border-radius: 10px; }
+        .swal2-icon { box-sizing: content-box !important; }
+        .swal2-popup { border-radius: 24px !important; background: rgba(255, 255, 255, 0.95) !important; backdrop-filter: blur(20px) !important; border: 1px solid rgba(255,255,255,0.8) !important; }
+        
+        [x-cloak] { display: none !important; }
+    </style>
+</head>
+<body class="p-4 md:p-8" x-data="meetingApp()">
+
+    <div class="fixed top-[-10%] left-[-10%] w-[40vw] h-[40vw] rounded-full bg-violet-400/20 blur-[100px] pointer-events-none -z-10"></div>
+    <div class="fixed bottom-[-10%] right-[-10%] w-[40vw] h-[40vw] rounded-full bg-blue-400/20 blur-[100px] pointer-events-none -z-10"></div>
+
+    <header class="max-w-7xl mx-auto mb-10 glass rounded-[2rem] p-6 flex flex-col md:flex-row justify-between items-center gap-6">
+        <div class="flex items-center gap-5">
+            <div class="w-14 h-14 rounded-2xl bg-gradient-to-tr from-violet-500 to-blue-500 flex items-center justify-center shadow-lg shadow-violet-500/30">
+                <i class="fa-solid fa-calendar-days text-2xl text-white"></i>
+            </div>
+            <div>
+                <h1 class="text-3xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-violet-800 to-blue-700 tracking-tight">Meeting<span class="text-violet-500">Sync</span></h1>
+                <p class="text-slate-600 font-semibold text-xs uppercase tracking-widest mt-1">Global Board Agenda</p>
+            </div>
+        </div>
+        
+        <button @click="openFormModal('add')" class="bg-gradient-to-r from-violet-600 to-blue-500 hover:from-violet-700 hover:to-blue-600 text-white font-bold py-3.5 px-8 rounded-xl shadow-lg transition-all hover:scale-105 flex items-center gap-2">
+            <i class="fa-solid fa-plus"></i> Jadwalkan Meeting
+        </button>
+    </header>
+
+    <main class="max-w-7xl mx-auto relative z-10">
+        <div class="flex flex-wrap justify-center items-center gap-2 mb-12 glass w-fit mx-auto p-2 rounded-full border border-white/80">
+            <button @click="filter = 'Belum dimulai'" :class="filter === 'Belum dimulai' ? 'tab-active' : 'hover:bg-white/50'" class="tab-btn relative px-6 py-2.5 rounded-full font-bold text-sm text-slate-600 flex items-center gap-2">
+                <i class="fa-solid fa-hourglass-start" :class="filter === 'Belum dimulai' ? 'text-white' : 'text-amber-500'"></i> Akan Datang
+            </button>
+            <button @click="filter = 'Berlangsung'" :class="filter === 'Berlangsung' ? 'tab-active' : 'hover:bg-white/50'" class="tab-btn relative px-6 py-2.5 rounded-full font-bold text-sm text-slate-600 flex items-center gap-2">
+                <i class="fa-solid fa-satellite-dish" :class="filter === 'Berlangsung' ? 'text-white' : 'text-emerald-500'"></i> Berlangsung
+            </button>
+            <button @click="filter = 'Selesai'" :class="filter === 'Selesai' ? 'tab-active' : 'hover:bg-white/50'" class="tab-btn relative px-6 py-2.5 rounded-full font-bold text-sm text-slate-600 flex items-center gap-2">
+                <i class="fa-solid fa-circle-check" :class="filter === 'Selesai' ? 'text-white' : 'text-blue-500'"></i> Selesai
+            </button>
+        </div>
+
+        <div x-show="isLoadingData" class="flex flex-col items-center justify-center py-20">
+            <i class="fa-solid fa-circle-notch fa-spin text-4xl text-violet-600 mb-4"></i>
+            <p class="font-bold text-violet-800 animate-pulse">Menyinkronkan Papan Global...</p>
+        </div>
+
+        <div x-show="!isLoadingData" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            
+            <template x-for="meeting in filteredMeetings" :key="meeting['ID']">
+                <div @click="openDetailModal(meeting)" class="glass-card rounded-3xl p-6 relative flex flex-col group overflow-hidden">
+                    <div class="absolute -top-10 -right-10 w-24 h-24 bg-gradient-to-br from-violet-300/40 to-fuchsia-300/40 rounded-full blur-xl group-hover:scale-150 transition-all duration-500 z-0"></div>
+                    
+                    <div class="relative z-10 flex justify-between items-start mb-4">
+                        <span class="bg-white/60 border border-white text-violet-700 text-[10px] font-extrabold px-3 py-1.5 rounded-lg uppercase tracking-wider" x-text="meeting['Divisi']"></span>
+                        
+                        <div class="w-8 h-8 rounded-full bg-white flex items-center justify-center shadow-sm text-slate-500" x-html="getMediaIcon(meeting['Media'])"></div>
+                    </div>
+
+                    <h3 class="relative z-10 text-xl font-extrabold text-slate-800 leading-tight mb-2 group-hover:text-violet-700 transition-colors" x-text="meeting['Nama Meeting']"></h3>
+                    
+                    <div class="relative z-10 bg-white/40 p-2.5 rounded-xl border border-white/50 mb-4">
+                        <p class="text-xs font-bold text-slate-700 flex items-center gap-2"><i class="fa-regular fa-calendar text-violet-500"></i> <span x-text="formatDateStr(meeting['Start Date'])"></span></p>
+                    </div>
+
+                    <div class="relative z-10 flex justify-between items-end border-t border-slate-200/50 pt-3 mt-auto">
+                        <div class="flex items-center gap-2">
+                            <div class="w-7 h-7 rounded-full bg-violet-100 flex items-center justify-center text-violet-600 font-bold text-[10px] border border-violet-200" x-text="meeting['PIC'].charAt(0)"></div>
+                            <span class="text-xs font-bold text-slate-600" x-text="meeting['PIC']"></span>
+                        </div>
+                        <span class="text-[9px] font-bold px-2 py-1 rounded border" :class="getStatusClass(meeting['Status'])" x-text="meeting['Status']"></span>
+                    </div>
+                </div>
+            </template>
+
+            <div x-show="filteredMeetings.length === 0" class="col-span-full text-center py-16 bg-white/30 rounded-3xl border border-white/50">
+                <i class="fa-solid fa-folder-open text-4xl text-violet-300 mb-3"></i>
+                <p class="font-bold text-slate-600">Tidak ada agenda meeting di kategori ini.</p>
+            </div>
+        </div>
+    </main>
+
+    <div x-show="detailModalOpen" x-cloak class="fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm" x-transition.opacity>
+        <div @click.away="detailModalOpen = false" class="glass w-full max-w-2xl rounded-3xl overflow-hidden relative shadow-2xl flex flex-col max-h-[90vh]" x-transition>
+            
+            <div class="bg-gradient-to-r from-violet-600 to-blue-600 p-6 text-white flex justify-between items-start shrink-0">
+                <div>
+                    <span class="bg-white/20 text-[10px] font-bold px-3 py-1 rounded-full uppercase tracking-widest border border-white/30 backdrop-blur-sm mb-2 inline-block" x-text="selectedMeeting?.Status"></span>
+                    <h2 class="text-2xl font-extrabold leading-tight" x-text="selectedMeeting?.['Nama Meeting']"></h2>
+                    <p class="text-blue-100 text-sm mt-1 flex items-center gap-2"><i class="fa-solid fa-layer-group"></i> <span x-text="selectedMeeting?.Divisi"></span></p>
+                </div>
+                <button @click="detailModalOpen = false" class="text-white/70 hover:text-white bg-white/10 hover:bg-white/20 w-8 h-8 rounded-full flex items-center justify-center transition-all"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+
+            <div class="p-6 overflow-y-auto bg-white/60 space-y-6">
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-100">
+                        <p class="text-[10px] text-slate-400 font-bold uppercase tracking-widest mb-1">Jadwal</p>
+                        <p class="text-sm font-bold text-slate-700 leading-tight">Start: <span x-text="formatDateStr(selectedMeeting?.['Start Date'])" class="font-medium"></span></p>
+                        <p class="text-sm font-bold text-slate-700 leading-tight mt-1">End: <span x-text="formatDateStr(selectedMeeting?.['End Date'])" class="font-medium"></span></p>
+                    </div>
+                    <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-100">
+                        <p class="text-[10px] text-slate-400 font-bold uppercase tracking-widest mb-1">Media & PIC</p>
+                        <p class="text-sm font-bold text-slate-700 leading-tight"><i class="fa-solid fa-headset text-blue-500 w-4"></i> <span x-text="selectedMeeting?.Media"></span></p>
+                        <p class="text-sm font-bold text-slate-700 leading-tight mt-1"><i class="fa-solid fa-user-tie text-violet-500 w-4"></i> <span x-text="selectedMeeting?.PIC"></span></p>
+                    </div>
+                </div>
+
+                <div>
+                    <h4 class="text-sm font-bold text-slate-800 mb-2 border-b border-slate-200 pb-1">Deskripsi Agenda</h4>
+                    <p class="text-sm text-slate-600 whitespace-pre-line leading-relaxed" x-text="selectedMeeting?.Deskripsi || '-'"></p>
+                </div>
+                <div>
+                    <h4 class="text-sm font-bold text-slate-800 mb-2 border-b border-slate-200 pb-1">Peserta Meeting</h4>
+                    <p class="text-sm text-slate-600 whitespace-pre-line leading-relaxed" x-text="selectedMeeting?.Peserta || '-'"></p>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
+                    <a :href="selectedMeeting?.['Link Meeting']" target="_blank" class="bg-blue-50 hover:bg-blue-100 text-blue-600 border border-blue-200 text-center py-2.5 rounded-xl text-xs font-bold transition-colors shadow-sm"><i class="fa-solid fa-video mr-1"></i> Join Meeting</a>
+                    <a :href="selectedMeeting?.['Link Notulensi']" target="_blank" class="bg-amber-50 hover:bg-amber-100 text-amber-600 border border-amber-200 text-center py-2.5 rounded-xl text-xs font-bold transition-colors shadow-sm"><i class="fa-solid fa-pen-nib mr-1"></i> Notulensi</a>
+                    <a :href="selectedMeeting?.['Link Dokumentasi']" target="_blank" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-600 border border-emerald-200 text-center py-2.5 rounded-xl text-xs font-bold transition-colors shadow-sm"><i class="fa-solid fa-folder-open mr-1"></i> Dokumentasi</a>
+                </div>
+            </div>
+
+            <div class="bg-white p-4 border-t border-slate-200 shrink-0 flex justify-end">
+                <button @click="switchToEditMode()" class="bg-slate-800 hover:bg-slate-900 text-white font-bold py-2.5 px-6 rounded-xl shadow-lg transition-all flex items-center gap-2 text-sm">
+                    <i class="fa-solid fa-pen-to-square"></i> Edit Data Meeting
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div x-show="formModalOpen" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-md" x-transition.opacity>
+        <div class="glass w-full max-w-3xl rounded-3xl overflow-hidden relative shadow-2xl flex flex-col max-h-[95vh]" x-transition>
+            
+            <div class="p-6 border-b border-white/50 flex justify-between items-center shrink-0">
+                <h2 class="text-2xl font-extrabold text-slate-800" x-text="formMode === 'add' ? 'Jadwalkan Meeting Baru' : 'Edit Data Meeting'"></h2>
+                <button @click="formModalOpen = false" class="text-slate-500 hover:text-red-500 bg-white/50 w-8 h-8 rounded-full flex items-center justify-center transition-all shadow-sm"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+
+            <div class="p-6 overflow-y-auto" style="scrollbar-width: thin;">
+                <form @submit.prevent="submitForm" class="space-y-5">
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Nama Meeting</label>
+                            <input type="text" x-model="formData.namaMeeting" required class="w-full glass-input rounded-xl px-4 py-3 font-medium">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Divisi Penyelenggara</label>
+                            <input type="text" x-model="formData.divisi" required class="w-full glass-input rounded-xl px-4 py-3 font-medium">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">PIC (Penanggung Jawab)</label>
+                            <input type="text" x-model="formData.pic" required class="w-full glass-input rounded-xl px-4 py-3 font-medium">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Media Meeting</label>
+                            <select x-model="formData.media" required class="w-full glass-input rounded-xl px-4 py-3 font-medium text-slate-700">
+                                <option value="Zoom">Zoom</option>
+                                <option value="Google Meet">Google Meet</option>
+                                <option value="Microsoft Teams">Microsoft Teams</option>
+                                <option value="Offline / Tatap Muka">Offline / Tatap Muka</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Status</label>
+                            <select x-model="formData.status" required class="w-full glass-input rounded-xl px-4 py-3 font-bold text-slate-700">
+                                <option value="Belum dimulai">Akan Datang (Belum dimulai)</option>
+                                <option value="Berlangsung">Berlangsung</option>
+                                <option value="Selesai">Selesai</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Start Date & Time</label>
+                            <input type="datetime-local" x-model="formData.startDate" required class="w-full glass-input rounded-xl px-4 py-3 font-medium text-slate-600">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">End Date & Time</label>
+                            <input type="datetime-local" x-model="formData.endDate" required class="w-full glass-input rounded-xl px-4 py-3 font-medium text-slate-600">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Daftar Peserta</label>
+                        <input type="text" x-model="formData.peserta" required class="w-full glass-input rounded-xl px-4 py-3 font-medium" placeholder="Pisahkan dengan koma (Andi, Budi, Divisi IT)">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Deskripsi & Agenda Utama</label>
+                        <textarea x-model="formData.deskripsi" rows="2" required class="w-full glass-input rounded-xl px-4 py-3 font-medium"></textarea>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 bg-white/30 p-4 rounded-2xl border border-white/50">
+                        <div>
+                            <label class="block text-[10px] font-bold text-blue-600 uppercase tracking-wider mb-1"><i class="fa-solid fa-link"></i> Link Ruang Meeting</label>
+                            <input type="url" x-model="formData.linkMeeting" class="w-full glass-input rounded-lg px-3 py-2 text-sm" placeholder="https://zoom.us/...">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold text-amber-600 uppercase tracking-wider mb-1"><i class="fa-solid fa-link"></i> Link Notulensi</label>
+                            <input type="url" x-model="formData.linkNotulensi" class="w-full glass-input rounded-lg px-3 py-2 text-sm" placeholder="Link Google Docs...">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold text-emerald-600 uppercase tracking-wider mb-1"><i class="fa-solid fa-link"></i> Link Dokumentasi</label>
+                            <input type="url" x-model="formData.linkDokumentasi" class="w-full glass-input rounded-lg px-3 py-2 text-sm" placeholder="Link Drive Foto...">
+                        </div>
+                    </div>
+
+                    <div class="pt-4 border-t border-white/50">
+                        <button type="submit" :disabled="isSubmitting" class="w-full bg-gradient-to-r from-violet-600 to-blue-600 hover:from-violet-700 hover:to-blue-700 text-white font-bold py-4 rounded-xl shadow-xl transition-all flex justify-center items-center gap-2">
+                            <span x-text="isSubmitting ? 'Menyimpan...' : (formMode === 'add' ? 'Simpan & Jadwalkan' : 'Simpan Perubahan')"></span>
+                            <i class="fa-solid fa-spinner fa-spin" x-show="isSubmitting"></i>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // PASTE URL GOOGLE APPS SCRIPT-MU DI SINI
+        // ==========================================
+        const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyNSMZUoAKpVuv2Nm-MPctM2prZgbMHhK6uekc1fBqqEvsT-NXk3dYv2mY5_PaFHRZM/exec';
+
+        function meetingApp() {
+            return {
+                meetings: [],
+                filter: 'Belum dimulai', // Default Filter
+                isLoadingData: true,
+                isSubmitting: false,
+                
+                detailModalOpen: false,
+                selectedMeeting: null,
+                
+                formModalOpen: false,
+                formMode: 'add',
+                formData: {},
+
+                // Menghitung filter secara reaktif
+                get filteredMeetings() {
+                    return this.meetings.filter(m => m.Status === this.filter);
+                },
+
+                // Ambil Data saat pertama kali
+                init() {
+                    this.fetchData();
+                },
+
+                async fetchData() {
+                    this.isLoadingData = true;
+                    try {
+                        const response = await fetch(SCRIPT_URL);
+                        const json = await response.json();
+                        if(json.status === "success") {
+                            this.meetings = json.data;
+                        }
+                    } catch(e) {
+                        Swal.fire('Error', 'Gagal memuat papan global.', 'error');
+                    } finally {
+                        this.isLoadingData = false;
+                    }
+                },
+
+                // Format Tanggal Pembacaan UI
+                formatDateStr(dateStr) {
+                    if(!dateStr) return "-";
+                    try {
+                        const d = new Date(dateStr);
+                        if(isNaN(d)) return dateStr;
+                        return d.toLocaleString('id-ID', {day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute:'2-digit'}) + ' WIB';
+                    } catch(e) { return dateStr; }
+                },
+// ==========================
+                // FUNGSI BARU: PENERJEMAH TANGGAL UNTUK FORM EDIT
+                // ==========================
+                formatForDatetimeLocal(dateStr) {
+                    if (!dateStr) return "";
+                    try {
+                        const d = new Date(dateStr);
+                        if (isNaN(d)) return dateStr;
+                        const year = d.getFullYear();
+                        const month = String(d.getMonth() + 1).padStart(2, '0');
+                        const day = String(d.getDate()).padStart(2, '0');
+                        const hours = String(d.getHours()).padStart(2, '0');
+                        const minutes = String(d.getMinutes()).padStart(2, '0');
+                        // Menggabungkan kembali dengan huruf 'T' di tengah
+                        return `${year}-${month}-${day}T${hours}:${minutes}`;
+                    } catch(e) { 
+                        return ""; 
+                    }
+                },
+                // Ikon Visual
+                getMediaIcon(media) {
+                    if(!media) return '<i class="fa-solid fa-video"></i>';
+                    let lower = media.toLowerCase();
+                    if(lower.includes('zoom')) return '<i class="fa-solid fa-video text-blue-500"></i>';
+                    if(lower.includes('meet')) return '<i class="fa-solid fa-video text-green-500"></i>';
+                    if(lower.includes('teams')) return '<i class="fa-solid fa-users text-indigo-500"></i>';
+                    if(lower.includes('offline')) return '<i class="fa-solid fa-handshake text-amber-500"></i>';
+                    return '<i class="fa-solid fa-video"></i>';
+                },
+
+                // Warna Status di Kartu
+                getStatusClass(status) {
+                    if(status === 'Belum dimulai') return 'bg-amber-100 text-amber-600 border-amber-200';
+                    if(status === 'Berlangsung') return 'bg-emerald-100 text-emerald-600 border-emerald-200 animate-pulse';
+                    if(status === 'Selesai') return 'bg-blue-100 text-blue-600 border-blue-200';
+                    return 'bg-slate-100 text-slate-600';
+                },
+
+                // ==========================
+                // INTERAKSI MODAL
+                // ==========================
+                openDetailModal(meeting) {
+                    this.selectedMeeting = meeting;
+                    this.detailModalOpen = true;
+                },
+
+                openFormModal(mode) {
+                    this.formMode = mode;
+                    if(mode === 'add') {
+                        // Reset Form, beri default agar gampang
+                        this.formData = { status: this.filter, media: 'Zoom' }; 
+                    }
+                    this.formModalOpen = true;
+                },
+
+           switchToEditMode() {
+                    this.detailModalOpen = false;
+                    // Copy data dari selectedMeeting ke formData dengan penerjemah tanggal
+                    this.formData = {
+                        id: this.selectedMeeting['ID'],
+                        namaMeeting: this.selectedMeeting['Nama Meeting'],
+                        divisi: this.selectedMeeting['Divisi'],
+                        pic: this.selectedMeeting['PIC'],
+                        media: this.selectedMeeting['Media'],
+                        linkMeeting: this.selectedMeeting['Link Meeting'],
+                        
+                        // REVISI DI SINI: Gunakan fungsi formatForDatetimeLocal
+                        startDate: this.formatForDatetimeLocal(this.selectedMeeting['Start Date']),
+                        endDate: this.formatForDatetimeLocal(this.selectedMeeting['End Date']),
+                        
+                        peserta: this.selectedMeeting['Peserta'],
+                        deskripsi: this.selectedMeeting['Deskripsi'],
+                        linkNotulensi: this.selectedMeeting['Link Notulensi'],
+                        linkDokumentasi: this.selectedMeeting['Link Dokumentasi'],
+                        status: this.selectedMeeting['Status']
+                    };
+                    // UBAH MENJADI SEPERTI INI:
+    this.openFormModal('update');
+                },
+                async submitForm() {
+                    this.isSubmitting = true;
+                    
+                    const payload = new URLSearchParams();
+                    payload.append('action', this.formMode);
+                    // Append semua data
+                    for (let key in this.formData) {
+                        payload.append(key, this.formData[key]);
+                    }
+
+                    try {
+                        const response = await fetch(SCRIPT_URL, { method: 'POST', body: payload });
+                        const json = await response.json();
+                        
+                        if(json.status === 'success') {
+                            Swal.fire({ title: 'Berhasil!', text: 'Papan global telah diperbarui.', icon: 'success', customClass: { popup: 'rounded-3xl' } });
+                            this.formModalOpen = false;
+                            
+                            // Lompat tab jika user merubah status saat edit
+                            if(this.formData.status) {
+                                this.filter = this.formData.status;
+                            }
+                            
+                            this.fetchData(); // Refresh Data
+                        } else {
+                            Swal.fire('Gagal', json.message, 'error');
+                        }
+                    } catch(e) {
+                        Swal.fire('Error', 'Gagal menghubungi server.', 'error');
+                    } finally {
+                        this.isSubmitting = false;
+                    }
+                }
+            }
+        }
+    </script>
+</body>
+</html>
